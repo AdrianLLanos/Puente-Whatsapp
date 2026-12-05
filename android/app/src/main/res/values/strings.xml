@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Puente a WhatsApp · Hecha Por Isildur</string>
+    <string name="launcher_name">Puente a WhatsApp</string>
+    <string name="tile_label">Puente WhatsApp</string>
+    <string name="author_credit">Hecha Por Isildur</string>
+    <string name="version_label">Versión %1$s</string>
+    <string name="about_summary">Abre el chat del cliente sin guardar su contacto.</string>
+    <string name="how_title">Cómo usar el puente</string>
+    <string name="step_one_title">Abre el pedido</string>
+    <string name="step_one_body">En PedidosYa, toca «Llamar al cliente».</string>
+    <string name="step_two_title">Toca llamar</string>
+    <string name="step_two_body">Si se abre el teclado con el número, toca el botón verde de llamar (o elige esta app si aparece «Abrir con»).</string>
+    <string name="step_three_title">Continúa en WhatsApp</string>
+    <string name="step_three_body">La llamada se cancelará y el puente intentará abrir WhatsApp. Si no se abre, toca la notificación «Continuar en WhatsApp» o abre el puente y toca Reabrir.</string>
+    <string name="about_limit_title">Si no aparece «Abrir con»</string>
+    <string name="about_limit">Activa la redirección de llamadas y permite abrir desde el marcador. En Xiaomi / Redmi, en Info de la app → Otros permisos, permite mostrar ventanas emergentes mientras se ejecuta en segundo plano.</string>
+    <string name="close_screen">Cerrar</string>
+</resources>
