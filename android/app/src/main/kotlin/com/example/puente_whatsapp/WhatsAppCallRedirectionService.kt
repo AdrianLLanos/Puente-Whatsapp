@@ -25,6 +25,7 @@ class WhatsAppCallRedirectionService : CallRedirectionService() {
         initialPhoneAccount: PhoneAccountHandle,
         allowInteractiveResponse: Boolean
     ) {
+        BridgeSessionState.recordPhoneEntry(FlowTest.CALL_REDIRECTION)
         if (!BridgePreferences.isBridgeEnabled(this) || handle.scheme != "tel") {
             placeCallUnmodified()
             return

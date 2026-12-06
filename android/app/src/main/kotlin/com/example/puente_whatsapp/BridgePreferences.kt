@@ -32,6 +32,12 @@ object BridgePreferences {
 /** Keeps only the latest bridged number in process memory for optional UI display. */
 object BridgeSessionState {
     val redirects = PendingRedirectStore()
+    val flowTest = FlowTest()
+
+    fun recordPhoneEntry(route: String) {
+        flowTest.recordEntry(route)
+        notifyStatusChanged()
+    }
 
     var lastError: String? = null
         private set

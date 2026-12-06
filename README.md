@@ -2,7 +2,21 @@
 
 Aplicación Flutter para Android. Recibe enlaces `tel:` o intercepta el botón verde del marcador mediante `CallRedirectionService` (Android 10 o posterior). Con el puente activo, cancela la llamada celular y solicita abrir el chat en WhatsApp normal. No realiza llamadas GSM ni solicita permisos de acceso al teléfono.
 
-## Configuración
+## Prueba de acceso directo (rama `puente-whatsapp-directo`, versión 1.0.8)
+
+Esta versión permite comprobar el recorrido en el celular. No garantiza que Rider entregue el número directamente al puente. Conserva la redirección del botón verde, la notificación de recuperación y los accesos a permisos.
+
+1. Mantén WhatsApp normal instalado y la opción **Salto automático en enlaces tel:** activada. Conserva los permisos de la versión anterior.
+2. En el puente, toca **Iniciar prueba con Rider** (o **Repetir prueba**).
+3. Cambia a Rider y toca **Llamar**. Si aparece **Abrir con**, elige **Puente a WhatsApp**. Si salta a WhatsApp, comprueba que se abrió el chat correcto y vuelve al puente para consultar el resultado.
+4. Si aparece el marcador, vuelve primero al puente sin pulsar el botón verde. Si sigue esperando, el puente no observó una entrada; eso no demuestra un bloqueo de Rider ni identifica la causa. Después puedes volver al marcador y usar el botón verde para comprobar el flujo habitual.
+5. Comparte solo el texto de la tarjeta **Prueba de acceso directo** y explica si apareció el marcador y si pulsaste el botón verde. Evita compartir números de clientes.
+
+La tarjeta distingue una entrada telefónica directa de la recepción de un intento de llamada en el servicio de redirección. No identifica la app que originó la solicitud y no verifica el contenido mostrado por WhatsApp. La observación solo existe en memoria, se reinicia al tocar **Repetir prueba** y se pierde si Android termina el proceso. Una apertura manual o **Reabrir** no cambia el recorrido observado.
+
+La apertura automática de los enlaces recibidos por `MainActivity` se solicita ahora en `onPostResume`, una vez que la actividad está visible, en lugar de solicitarla durante `onCreate`. Un error conserva el número en pantalla para reintentar. Esto no modifica las decisiones de Rider ni sustituye una prueba real en el Redmi.
+
+## Configuración de permisos
 
 1. Abre el puente y activa la redirección de llamadas.
 2. Usa «Permitir apertura desde el marcador» para conceder el permiso de mostrar sobre otras apps. Es una excepción de Android que permite abrir una actividad desde segundo plano; la app no dibuja ventanas superpuestas.

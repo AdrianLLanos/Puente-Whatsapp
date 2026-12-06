@@ -74,16 +74,89 @@ void main() {
       find.text('Apertura pendiente. Toca Reabrir para continuar en WhatsApp.'),
       findsOneWidget,
     );
+    final overlay = find.text('Permitir apertura desde el marcador');
+    await tester.ensureVisible(overlay);
+    await tester.tap(overlay);
+    await tester.pumpAndSettle();
+    expect(calls, contains('openBackgroundLaunchSettings'));
+
     final permissions = find.text('Abrir permisos de Xiaomi / Redmi');
     await tester.ensureVisible(permissions);
     await tester.tap(permissions);
     await tester.pumpAndSettle();
     expect(calls, contains('openAppDetails'));
 
+    final notifications = find.text('Activar notificación para continuar');
+    await tester.ensureVisible(notifications);
+    await tester.tap(notifications);
+    await tester.pumpAndSettle();
+    expect(calls, contains('enableNotifications'));
+
     final reopen = find.text('Reabrir');
     await tester.ensureVisible(reopen);
     await tester.tap(reopen);
     await tester.pumpAndSettle();
     expect(calls, contains('openWhatsApp'));
+  });
+
+  testWidgets('a fresh Rider test does not reuse an earlier direct result', (
+    tester,
+  ) async {
+    const channel = MethodChannel('com.example.puente_whatsapp/phone_intents');
+    var status = <String, Object>{
+      'bridgeEnabled': true,
+      'autoOpenDial': true,
+      'roleSupported': true,
+      'roleAvailable': true,
+      'roleHeld': true,
+      'flowTestRoute': 'DIRECT_LINK',
+    };
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'startFlowTest') {
+        status = {...status, 'flowTestRoute': 'WAITING'};
+        return status;
+      }
+      if (call.method == 'getBridgeStatus') return status;
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await tester.pumpWidget(const PuenteApp());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('El número llegó directamente'), findsOneWidget);
+
+    await tester.tap(find.text('Repetir prueba'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('El número llegó directamente'), findsNothing);
+    expect(find.textContaining('Prueba iniciada.'), findsOneWidget);
+    expect(
+      find.textContaining('No confirma que Rider lo bloquee.'),
+      findsOneWidget,
+    );
+
+    status = {...status, 'flowTestRoute': 'CALL_REDIRECTION'};
+    tester.binding.channelBuffers.push(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('bridgeStatusChanged', status),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('El puente recibió un intento de llamada.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Prueba iniciada.'), findsNothing);
+    expect(
+      find.textContaining('no demuestra que Rider impida'),
+      findsOneWidget,
+    );
   });
 }

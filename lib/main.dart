@@ -60,6 +60,7 @@ class BridgeStatus {
     this.lastError,
     this.lastNumber,
     this.lastSource,
+    this.flowTestRoute,
   });
 
   factory BridgeStatus.fromMap(Map<dynamic, dynamic>? map) {
@@ -85,6 +86,7 @@ class BridgeStatus {
       lastError: map['lastError'] as String?,
       lastNumber: map['lastNumber'] as String?,
       lastSource: map['lastSource'] as String?,
+      flowTestRoute: map['flowTestRoute'] as String?,
     );
   }
 
@@ -100,6 +102,7 @@ class BridgeStatus {
   final String? lastError;
   final String? lastNumber;
   final String? lastSource;
+  final String? flowTestRoute;
 }
 
 class PhoneIntentPage extends StatefulWidget {
@@ -246,6 +249,23 @@ class _PhoneIntentPageState extends State<PhoneIntentPage> {
     }
   }
 
+  Future<void> _startFlowTest() async {
+    try {
+      final raw = await _phoneIntentChannel.invokeMapMethod<String, dynamic>(
+        'startFlowTest',
+      );
+      if (mounted) {
+        setState(() => _status = BridgeStatus.fromMap(raw));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error.message ?? 'No se pudo iniciar la prueba.',
+        );
+      }
+    }
+  }
+
   Future<void> _requestRole() async {
     try {
       final launched = await _phoneIntentChannel.invokeMethod<bool>(
@@ -338,6 +358,8 @@ class _PhoneIntentPageState extends State<PhoneIntentPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _buildFlowTestCard(theme),
+                  const SizedBox(height: 12),
                   _buildStatusCard(theme, colors, showRoleSetup),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
@@ -402,6 +424,65 @@ class _PhoneIntentPageState extends State<PhoneIntentPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFlowTestCard(ThemeData theme) {
+    final route = _status.flowTestRoute;
+    final message = switch (route) {
+      'WAITING' =>
+        'Prueba iniciada. Ve a Rider y toca Llamar. Si aparece «Abrir con», elige Puente a WhatsApp. Si se abre el marcador, vuelve aquí primero sin tocar el botón verde.',
+      'DIRECT_LINK' =>
+        'El número llegó directamente al puente, sin necesitar el botón verde. Con la apertura automática activada, el puente solicita abrir WhatsApp. Comprueba que apareció el chat correcto.',
+      'CALL_REDIRECTION' =>
+        'El puente recibió un intento de llamada. Si acabas de pulsar el botón verde en el marcador, este fue el recorrido usado. Este resultado no demuestra que Rider impida otras opciones.',
+      _ =>
+        'Comprueba si este celular puede abrir WhatsApp al tocar Llamar en Rider, sin pasar por el botón verde.',
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Prueba de acceso directo',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(message),
+            if (route == 'WAITING') ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Si al volver sigue este mensaje, el puente todavía no recibió el número. No confirma que Rider lo bloquee. Puedes continuar con el botón verde para comprobar el recorrido habitual.',
+              ),
+            ],
+            if (!_status.autoOpenDial) ...[
+              const SizedBox(height: 8),
+              const Text('La apertura automática está desactivada.'),
+              TextButton(
+                onPressed: () => _setAutoOpenDial(true),
+                child: const Text('Activar apertura automática'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _startFlowTest,
+              icon: const Icon(Icons.route_outlined),
+              label: Text(
+                route == null ? 'Iniciar prueba con Rider' : 'Repetir prueba',
+              ),
+            ),
+            if (route != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Se observa la última entrada al puente durante esta prueba. No se identifica la app de origen. Si Android cierra el puente, inicia la prueba otra vez.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -626,7 +707,7 @@ class _PhoneIntentPageState extends State<PhoneIntentPage> {
           const Text('1. En PedidosYa, toca «Llamar» al cliente.'),
           const SizedBox(height: 4),
           const Text(
-            '2. Si se abre el teclado del teléfono con el número escrito, toca el botón verde de llamar.',
+            '2. Si aparece «Abrir con», elige Puente a WhatsApp para abrir el chat directamente. Si se abre el teclado del teléfono con el número escrito, toca el botón verde de llamar.',
           ),
           const SizedBox(height: 4),
           const Text(

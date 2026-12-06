@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var latestPayload: Map<String, Any?>? = null
     private var nextEventId: Long = 0L
+    private var pendingDirectPayload: Map<String, Any?>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +37,26 @@ class MainActivity : FlutterActivity() {
             runOnUiThread { pushBridgeStatus() }
         }
         pushBridgeStatus()
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        // Cold launches and singleTop intents both reach this point. Request WhatsApp
+        // only after this activity is visible, and consume before launching to avoid retries.
+        val payload = pendingDirectPayload ?: return
+        pendingDirectPayload = null
+        if (!BridgePreferences.isAutoOpenDial(this)) {
+            deliverPhonePayload(payload)
+            return
+        }
+        try {
+            val formatted = WhatsAppBridge.open(this, payload["number"] as String)
+            BridgeSessionState.recordRedirect(formatted, payload["action"] as String)
+            finish()
+        } catch (error: BridgeException) {
+            BridgeSessionState.recordError(error.message ?: "No se pudo abrir WhatsApp.")
+            deliverPhonePayload(payload + ("error" to error.message))
+        }
     }
 
     override fun onPause() {
@@ -62,6 +83,10 @@ class MainActivity : FlutterActivity() {
                         result.success(payload)
                     }
                     "getBridgeStatus" -> result.success(buildBridgeStatus())
+                    "startFlowTest" -> {
+                        BridgeSessionState.flowTest.start()
+                        result.success(buildBridgeStatus())
+                    }
                     "setBridgeEnabled" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
                         BridgePreferences.setBridgeEnabled(this, enabled)
@@ -125,6 +150,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun receivePhoneIntent(source: Intent?) {
+        // A newer intent must never open the number from a previous pending request.
+        pendingDirectPayload = null
+        latestPayload = null
         val uri = source?.data ?: return
         val action = source.action ?: return
         if (action !in setOf(Intent.ACTION_DIAL, Intent.ACTION_VIEW) || uri.scheme != "tel") return
@@ -133,29 +161,27 @@ class MainActivity : FlutterActivity() {
         val rawNumber = uri.schemeSpecificPart.orEmpty()
         if (rawNumber.isBlank() || rawNumber.length > MAX_PHONE_URI_LENGTH || uri.fragment != null) return
 
+        BridgeSessionState.recordPhoneEntry(FlowTest.DIRECT_LINK)
+
         nextEventId += 1L
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             Log.d(LOG_TAG, "tel intent: action=$action, eventId=$nextEventId")
-        }
-
-        var redirectError: String? = null
-        if (BridgePreferences.isAutoOpenDial(this)) {
-            try {
-                val formatted = WhatsAppBridge.open(this, rawNumber)
-                BridgeSessionState.recordRedirect(formatted, action)
-                finish()
-                return
-            } catch (error: BridgeException) {
-                redirectError = error.message
-            }
         }
 
         val payload = mapOf(
             "eventId" to nextEventId,
             "number" to rawNumber,
             "action" to action,
-            "error" to redirectError
+            "error" to null
         )
+        if (BridgePreferences.isAutoOpenDial(this)) {
+            pendingDirectPayload = payload
+        } else {
+            deliverPhonePayload(payload)
+        }
+    }
+
+    private fun deliverPhonePayload(payload: Map<String, Any?>) {
         latestPayload = payload
         channel?.invokeMethod("phoneIntentReceived", payload)
     }
@@ -187,7 +213,8 @@ class MainActivity : FlutterActivity() {
             "handoffPending" to (BridgeSessionState.redirects.pending != null),
             "lastError" to BridgeSessionState.lastError,
             "lastNumber" to BridgeSessionState.lastNumber,
-            "lastSource" to BridgeSessionState.lastSource
+            "lastSource" to BridgeSessionState.lastSource,
+            "flowTestRoute" to BridgeSessionState.flowTest.route
         )
     }
 
